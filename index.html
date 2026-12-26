@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Desk Clock">
+  <title>Desk Clock</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* Dedicated container that stays intact during full-screen mode */
+    .fullscreen-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background-color: #000000;
+      overflow: hidden;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+    }
+
+    .fullscreen-container:-webkit-full-screen {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+    }
+
+    .fullscreen-container:fullscreen {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+    }
+
+    /* Left side: 60% width dedicated photo container */
+    .photo-panel {
+      position: relative;
+      width: 60%;
+      height: 100%;
+      background-color: #111111;
+      overflow: hidden;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-justify-content: center;
+      align-items: center;
+    }
+
+    .photo-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .photo-stage img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      z-index: 1;
+      opacity: 1;
+      -webkit-transition: opacity 0.7s ease-in-out;
+      transition: opacity 0.7s ease-in-out;
+    }
+
+    .photo-stage img.fading {
+      opacity: 0.15;
+    }
+
+    .photo-placeholder {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      color: #888888;
+      font-size: 16px;
+      line-height: 1.5;
+      padding: 0 20px;
+      width: 100%;
+    }
+
+    .photo-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 10;
+    }
+
+    .btn {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #dddddd;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      background-color: rgba(255, 255, 255, 0.28);
+    }
+
+    #photo-input {
+      display: none;
+    }
+
+    /* Right side: 40% width clock and date panel */
+    .clock-panel {
+      width: 40%;
+      height: 100%;
+      background-color: #000000;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-orient: vertical;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .time-display {
+      font-size: 96px;
+      font-weight: 200;
+      letter-spacing: 2px;
+      line-height: 1.05;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date-display {
+      margin-top: 12px;
+      font-size: 22px;
+      font-weight: 300;
+      color: #b0b0b0;
+    }
+
+    .top-controls {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+    }
+
+    .top-controls .btn {
+      margin-left: 8px;
+    }
+
+    body.night-mode .clock-panel {
+      background-color: #000000;
+    }
+
+    body.night-mode .time-display {
+      color: #7a1c1c;
+    }
+
+    body.night-mode .date-display {
+      color: #4d1212;
+    }
+
+    body.night-mode .photo-panel {
+      -webkit-filter: brightness(0.25);
+      filter: brightness(0.25);
+    }
+  </style>
+</head>
+<body>
+  <div class="fullscreen-container" id="fullscreen-container">
+    <div class="top-controls">
+      <button type="button" class="btn" id="fs-btn" onclick="toggleFullscreen()">Full Screen</button>
+      <button type="button" class="btn" id="dim-btn" onclick="toggleNightMode()">Night Dim</button>
+    </div>
+
+    <!-- Dedicated container holding the active image and placeholder -->
+    <div class="photo-panel" id="photo-panel">
+      <div class="photo-stage" id="photo-stage">
+        <div class="photo-placeholder" id="photo-placeholder">
+          Tap <strong>Select Photos</strong> below to start the slideshow.
+        </div>
+        <img id="slide-img" src="" alt="Slideshow photo" style="display: none;">
+      </div>
+      <div class="photo-controls">
+        <label for="photo-input" class="btn">Select Photos</label>
+        <input type="file" id="photo-input" accept="image/*" multiple>
+      </div>
+    </div>
+
+    <div class="clock-panel">
+      <div class="time-display" id="time-display">00:00</div>
+      <div class="date-display" id="date-display"></div>
+    </div>
+  </div>
+
+  <script>
+    var photoUrls = [];
+    var currentIndex = 0;
+    var slideIntervalId = null;
+
+    var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function padZero(num) {
+      return num < 10 ? "0" + num : "" + num;
+    }
+
+    function updateClock() {
+      var now = new Date();
+      var hours = padZero(now.getHours());
+      var minutes = padZero(now.getMinutes());
+
+      var timeEl = document.getElementById("time-display");
+      var dateEl = document.getElementById("date-display");
+
+      var nextTime = hours + ":" + minutes;
+      if (timeEl.textContent !== nextTime) {
+        timeEl.textContent = nextTime;
+      }
+
+      dateEl.textContent = DAYS[now.getDay()] + ", " + MONTHS[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear();
+    }
+
+    function clearExistingUrls() {
+      var URLApi = window.URL || window.webkitURL;
+      if (!URLApi || !URLApi.revokeObjectURL) return;
+      for (var i = 0; i < photoUrls.length; i++) {
+        URLApi.revokeObjectURL(photoUrls[i]);
+      }
+      photoUrls = [];
+    }
+
+    function showPhotoAt(index) {
+      if (!photoUrls.length) return;
+      var imgEl = document.getElementById("slide-img");
+      var placeholderEl = document.getElementById("photo-placeholder");
+
+      placeholderEl.style.display = "none";
+      imgEl.style.display = "block";
+      imgEl.className = "fading";
+
+      setTimeout(function () {
+        imgEl.src = photoUrls[index];
+        imgEl.className = "";
+      }, 250);
+    }
+
+    function startSlideshow() {
+      if (slideIntervalId) {
+        clearInterval(slideIntervalId);
+      }
+      if (!photoUrls.length) return;
+
+      currentIndex = 0;
+      showPhotoAt(currentIndex);
+
+      slideIntervalId = setInterval(function () {
+        currentIndex = (currentIndex + 1) % photoUrls.length;
+        showPhotoAt(currentIndex);
+      }, 10000);
+    }
+
+    function handlePhotoSelection(event) {
+      var files = event.target.files;
+      if (!files || !files.length) return;
+
+      var URLApi = window.URL || window.webkitURL;
+      if (!URLApi || !URLApi.createObjectURL) {
+        alert("Object URLs are not supported in this browser.");
+        return;
+      }
+
+      clearExistingUrls();
+
+      for (var i = 0; i < files.length; i++) {
+        if (files[i].type && files[i].type.indexOf("image/") === 0) {
+          photoUrls.push(URLApi.createObjectURL(files[i]));
+        }
+      }
+
+      startSlideshow();
+    }
+
+    function getFullscreenElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    function toggleFullscreen() {
+      var container = document.getElementById("fullscreen-container");
+      var currentFs = getFullscreenElement();
+
+      if (!currentFs) {
+        if (container.requestFullscreen) {
+          container.requestFullscreen();
+        } else if (container.webkitRequestFullscreen) {
+          container.webkitRequestFullscreen();
+        } else {
+          alert("On iPad Safari, use Share > Add to Home Screen for full-screen mode.");
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    }
+
+    function toggleNightMode() {
+      var body = document.body;
+      var btn = document.getElementById("dim-btn");
+      if (body.className === "night-mode") {
+        body.className = "";
+        btn.textContent = "Night Dim";
+      } else {
+        body.className = "night-mode";
+        btn.textContent = "Day Mode";
+      }
+    }
+
+    document.getElementById("photo-input").addEventListener("change", handlePhotoSelection, false);
+
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
